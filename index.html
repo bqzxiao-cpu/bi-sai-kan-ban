@@ -53,6 +53,9 @@
     background: #123c2e; color: #fff; box-shadow: 0 2px 10px rgba(10,40,28,.35);
   }
   .banner-btns button.ghost { background: rgba(255,255,255,.88); color: #123c2e; padding: 0; width: 44px; font-size: 3.4vmin; }
+  .banner-btns button.icon-only { padding: 0; width: 44px; display: flex; align-items: center; justify-content: center; }
+  .banner-btns button.icon-only svg { width: 22px; height: 22px; display: block; }
+  .banner-btns button.update { width: auto; padding: 0 1.8vmin; font-size: 2.4vmin; display: flex; align-items: center; gap: .6vmin; }
   .banner-btns button:active { transform: scale(.96); }
 
   /* ---------- 主区域 ---------- */
@@ -222,8 +225,8 @@
       <div><span class="lunar" id="lunar">农历 —</span></div>
     </div>
     <div class="banner-btns">
-      <button type="button" id="btn-full">⛶ 全屏</button>
-      <button type="button" class="ghost" id="btn-refresh" aria-label="刷新数据">↻</button>
+      <button type="button" class="icon-only" id="btn-full" aria-label="全屏" title="全屏"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+      <button type="button" class="ghost update" id="btn-refresh" aria-label="手动更新天气和热搜" title="手动更新天气和热搜">↻ 更新</button>
     </div>
   </header>
 
@@ -548,7 +551,7 @@
   function isFullscreen() {
     return !!(document.fullscreenElement || document.webkitFullscreenElement);
   }
-  function syncFullBtn() { btnFull.textContent = isFullscreen() ? '⛶ 退出全屏' : '⛶ 全屏'; }
+  function syncFullBtn() { btnFull.title = isFullscreen() ? '退出全屏' : '全屏'; btnFull.setAttribute('aria-label', btnFull.title); }
   document.addEventListener('fullscreenchange', syncFullBtn);
   document.addEventListener('webkitfullscreenchange', syncFullBtn);
   btnFull.addEventListener('click', function () {
