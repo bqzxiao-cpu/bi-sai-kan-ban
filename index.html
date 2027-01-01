@@ -55,7 +55,15 @@
   .banner-btns button.ghost { background: rgba(255,255,255,.88); color: #123c2e; padding: 0; width: 44px; font-size: 3.4vmin; }
   .banner-btns button.icon-only { padding: 0; width: 44px; display: flex; align-items: center; justify-content: center; }
   .banner-btns button.icon-only svg { width: 22px; height: 22px; display: block; }
-  .banner-btns button.update { width: auto; padding: 0 1.8vmin; font-size: 2.4vmin; display: flex; align-items: center; gap: .6vmin; }
+  .banner-btns button.update { font-size: 3.4vmin; line-height: 1; }
+  .upd-wrap { display: flex; align-items: center; gap: 1vmin; }
+  .mini-btn {
+    border: 0; cursor: pointer; font-family: inherit; flex: 0 0 auto;
+    width: 36px; height: 36px; min-width: 36px; border-radius: 50%;
+    background: #eef3ee; color: #33503f; font-size: 20px; line-height: 1;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .mini-btn:active { transform: scale(.94); background: #dce8dd; }
   .banner-btns button:active { transform: scale(.96); }
 
   /* ---------- 主区域 ---------- */
@@ -129,8 +137,18 @@
     flex: 0 0 auto; background: #e07b24; color: #fff; font-weight: 800;
     font-size: 2.4vmin; padding: .5vmin 1.6vmin; border-radius: .9vmin;
   }
-  .ticker .msg { flex: 1; font-size: 2.9vmin; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .ticker .upd { flex: 0 0 auto; font-size: 2.1vmin; color: #a9c4b2; font-variant-numeric: tabular-nums; }
+  .ticker .msg-wrap { flex: 1; min-width: 0; overflow: hidden; }
+  .ticker .msg-track {
+    display: inline-flex; width: max-content; white-space: nowrap;
+    animation: ticker-scroll 30s linear infinite; will-change: transform;
+  }
+  .ticker .msg {
+    font-size: 2.9vmin; font-weight: 700; white-space: nowrap; padding-right: 12vmin;
+  }
+  @keyframes ticker-scroll {
+    from { transform: translateX(0); }
+    to { transform: translateX(-50%); }
+  }
 
   #toast {
     position: fixed; left: 50%; bottom: 9vmin; transform: translateX(-50%) translateY(20px);
@@ -155,7 +173,7 @@
     .w-temp { font-size: 15vw; } .w-icon { font-size: 12vw; } .w-cond { font-size: 5.6vw; }
     .w-hl, .w-detail { font-size: 3.9vw; }
     .hot-col h3 { font-size: 4.4vw; } .hot-col .t, .hot-col .no { font-size: 4vw; }
-    .ticker .msg { font-size: 4.4vw; white-space: normal; }
+    .ticker .msg { font-size: 4.4vw; }
     .banner-btns button { font-size: 4vw; }
   }
   @media (prefers-reduced-motion: reduce) { #board { transition: none; } }
@@ -226,7 +244,7 @@
     </div>
     <div class="banner-btns">
       <button type="button" class="icon-only" id="btn-full" aria-label="全屏" title="全屏"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
-      <button type="button" class="ghost update" id="btn-refresh" aria-label="手动更新天气和热搜" title="手动更新天气和热搜">↻ 更新</button>
+      <button type="button" class="ghost icon-only update" id="btn-refresh" aria-label="更新全部" title="更新全部">↻</button>
     </div>
   </header>
 
@@ -238,7 +256,7 @@
 
     <div class="right">
       <section class="card weather">
-        <div class="card-head"><h2>大连</h2><span class="upd" id="w-upd">— 更新</span></div>
+        <div class="card-head"><h2>大连</h2><span class="upd-wrap"><span class="upd" id="w-upd">— 更新</span><button type="button" class="mini-btn" id="btn-w-refresh" aria-label="手动更新天气" title="手动更新天气">↻</button></span></div>
         <div class="w-main">
           <div class="w-icon" id="w-icon">⛅</div>
           <div class="w-temp" id="w-temp">--°</div>
@@ -251,7 +269,7 @@
       </section>
 
       <section class="card hot">
-        <div class="card-head"><h2>热搜榜</h2><span class="upd" id="hot-upd">— 更新</span></div>
+        <div class="card-head"><h2>热搜榜</h2><span class="upd-wrap"><span class="upd" id="hot-upd">— 更新</span><button type="button" class="mini-btn" id="btn-hot-refresh" aria-label="手动更新热搜" title="手动更新热搜">↻</button></span></div>
         <div class="hot-cols">
           <div class="hot-col wb"><h3>微博</h3><ol id="hot-wb"></ol></div>
           <div class="hot-col dy"><h3>抖音</h3><ol id="hot-dy"></ol></div>
@@ -262,8 +280,7 @@
 
   <footer class="ticker">
     <span class="badge">快讯</span>
-    <span class="msg" id="ticker-msg">—</span>
-    <span class="upd" id="ticker-upd"></span>
+    <span class="msg-wrap"><span class="msg-track" id="ticker-track"><span class="msg" id="ticker-msg">—</span><span class="msg" id="ticker-msg-2" aria-hidden="true">—</span></span></span>
   </footer>
 </div>
 <div id="toast" role="status"></div>
@@ -381,7 +398,9 @@
       else msg = '下一场：' + r.name + ' ' + fmtWhen(r) + '（还有 ' + dd + ' 天）· ' + r.sub;
     }
     document.getElementById('ticker-msg').textContent = msg;
-    document.getElementById('ticker-upd').textContent = bjStamp(bjNow()) + ' 更新';
+    document.getElementById('ticker-msg-2').textContent = msg;
+    document.getElementById('ticker-track').style.animationDuration =
+      Math.max(18, Math.min(60, msg.length * 0.55)) + 's';
   }
 
   /* ================= 天气：Open-Meteo 大连 ================= */
@@ -425,11 +444,11 @@
   showWeather({ temp:-6, feels:-12, hum:36, code:2, wind:14, windDir:270, hi:-2, lo:-9, pop:0,
                 tmr:{ code:2, hi:-2, lo:-5 } }, '1/1 10:27');
 
-  function fetchJSON(url, timeoutMs) {
+  function fetchJSON(url, timeoutMs, options) {
     return new Promise(function (resolve, reject) {
       var done = false;
       var timer = setTimeout(function () { if (!done) { done = true; reject(new Error('timeout')); } }, timeoutMs || 12000);
-      fetch(url).then(function (res) {
+      fetch(url, options).then(function (res) {
         if (!res.ok) throw new Error('http ' + res.status);
         return res.json();
       }).then(function (json) {
@@ -519,7 +538,25 @@
     });
   }
   var hotEverLoaded = false;
+  function hotUpdLabel(updated) {
+    var m = /^(\d{4})-(\d{1,2})-(\d{1,2})[ T](\d{1,2}):(\d{2})/.exec(String(updated || ''));
+    if (m) return Number(m[2]) + '/' + Number(m[3]) + ' ' + pad(Number(m[4])) + ':' + m[5] + ' 更新';
+    return bjStamp(bjNow()) + ' 更新';
+  }
+  function loadHotFile() {
+    return fetchJSON('hot.json?t=' + Date.now(), 10000, { cache: 'no-store' }).then(function (j) {
+      var wb = Array.isArray(j.weibo) ? j.weibo.filter(function (x) { return typeof x === 'string' && x.trim(); }) : [];
+      var dy = Array.isArray(j.douyin) ? j.douyin.filter(function (x) { return typeof x === 'string' && x.trim(); }) : [];
+      if (!wb.length && !dy.length) throw new Error('empty hot.json');
+      if (wb.length) showHot('hot-wb', wb.slice(0, 4));
+      if (dy.length) showHot('hot-dy', dy.slice(0, 4));
+      hotEverLoaded = true;
+      document.getElementById('hot-upd').textContent = hotUpdLabel(j.updated);
+      return true;
+    });
+  }
   function loadHot() {
+    return loadHotFile().catch(function () {
     return Promise.all([
       loadHotOne(['https://api.vvhan.com/api/hotlist/wbHot', 'https://60s.viki.moe/v2/weibo'],
                  'hot-wb', HOT_FALLBACK.wb),
@@ -532,6 +569,7 @@
       } else if (!hotEverLoaded) {
         document.getElementById('hot-upd').textContent = '1/1 10:27 更新';
       }
+    });
     });
   }
   showHot('hot-wb', HOT_FALLBACK.wb);
@@ -601,7 +639,15 @@
   function refreshData() { loadWeather(); loadHot(); renderRaces(); }
   document.getElementById('btn-refresh').addEventListener('click', function () {
     refreshData();
-    toast('正在刷新天气和热搜…', 2000);
+    toast('正在更新全部…', 2000);
+  });
+  document.getElementById('btn-w-refresh').addEventListener('click', function () {
+    loadWeather();
+    toast('正在更新天气…', 2000);
+  });
+  document.getElementById('btn-hot-refresh').addEventListener('click', function () {
+    loadHot();
+    toast('正在更新热搜…', 2000);
   });
 
   tickClock();
