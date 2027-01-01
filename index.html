@@ -1,0 +1,614 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="比赛看板">
+<meta name="theme-color" content="#123c2e">
+<link rel="icon" href="data:,">
+<title>比赛看板</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; }
+  body {
+    font-family: -apple-system, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    background: #eef1ec; color: #14231c; overflow: hidden;
+    padding: calc(8px + env(safe-area-inset-top, 0px)) calc(8px + env(safe-area-inset-right, 0px))
+             calc(8px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)))
+             calc(8px + env(safe-area-inset-left, 0px));
+  }
+  #board {
+    height: 100%; display: flex; flex-direction: column; gap: 1.1vmin;
+    transition: transform 2.5s ease-in-out; will-change: transform;
+  }
+
+  /* ---------- 顶部山水横幅 + 时钟 ---------- */
+  .banner {
+    position: relative; flex: 0 0 24%; min-height: 150px; border-radius: 2.2vmin; overflow: hidden;
+    background: linear-gradient(180deg, #f6e3c8 0%, #f3d9bd 30%, #dfe4d2 58%, #cfdcc9 78%, #b9cdb4 100%);
+    box-shadow: 0 2px 14px rgba(20,50,38,.14);
+  }
+  .banner svg.scene { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .banner .fade {
+    position: absolute; inset: 0;
+    background: linear-gradient(90deg, rgba(250,246,236,.88) 0%, rgba(250,246,236,.55) 34%, rgba(250,246,236,0) 58%);
+  }
+  .clockbox { position: absolute; left: 3.2vmin; top: 50%; transform: translateY(-50%); z-index: 2; }
+  .clock { font-weight: 700; letter-spacing: -0.01em; line-height: .95; color: #10231a;
+           font-size: 11vmin; font-variant-numeric: tabular-nums; }
+  .clock .sec { font-size: 4.6vmin; font-weight: 600; color: #33503f; margin-left: 1.2vmin; }
+  .dateline { margin-top: 1vmin; font-size: 3.4vmin; font-weight: 700; color: #173528; }
+  .lunar {
+    display: inline-block; margin-top: 1.1vmin; background: #123c2e; color: #fdfbf4;
+    font-size: 3.1vmin; font-weight: 700; letter-spacing: .04em;
+    padding: .65vmin 2vmin; border-radius: 999px;
+  }
+  .banner-btns { position: absolute; top: 2vmin; right: 2vmin; z-index: 3; display: flex; gap: 1.2vmin; }
+  .banner-btns button {
+    border: 0; cursor: pointer; font-family: inherit; font-weight: 700;
+    font-size: 2.6vmin; min-height: 44px; padding: 0 2.4vmin; border-radius: 999px;
+    background: #123c2e; color: #fff; box-shadow: 0 2px 10px rgba(10,40,28,.35);
+  }
+  .banner-btns button.ghost { background: rgba(255,255,255,.88); color: #123c2e; padding: 0; width: 44px; font-size: 3.4vmin; }
+  .banner-btns button:active { transform: scale(.96); }
+
+  /* ---------- 主区域 ---------- */
+  .main { flex: 1; min-height: 0; display: flex; gap: 1.1vmin; }
+  .card {
+    background: #ffffff; border-radius: 2.2vmin; padding: 1.8vmin 2.4vmin;
+    box-shadow: 0 2px 14px rgba(20,50,38,.10); display: flex; flex-direction: column; min-height: 0;
+  }
+  .card-head { display: flex; justify-content: space-between; align-items: baseline; flex: 0 0 auto; }
+  .card-head h2 { font-size: 3vmin; font-weight: 800; color: #123c2e; }
+  .card-head .upd { font-size: 2.1vmin; color: #7a8a80; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+  /* 左：比赛 */
+  .races { flex: 1.45; }
+  .race-list { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .race {
+    display: flex; align-items: center; gap: 1.6vmin; padding: .3vmin 1.2vmin; border-radius: 1.4vmin; flex: 1; min-height: 0; overflow: hidden;
+  }
+  .race + .race { border-top: 1px solid #edf0ea; }
+  .race.next { background: #eaf3ec; box-shadow: inset 0 0 0 2px #bcd8c2; }
+  .race.done { opacity: .45; }
+  .tag {
+    flex: 0 0 auto; font-size: 2vmin; font-weight: 700; color: #fff; background: #1d5c43;
+    padding: .45vmin 1.2vmin; border-radius: .8vmin; white-space: nowrap;
+  }
+  .tag.dakar { background: #c26a1b; }
+  .tag.f1 { background: #b02a30; }
+  .race .mid { flex: 1; min-width: 0; }
+  .race .name { font-size: 2.45vmin; font-weight: 700; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .race .sub { font-size: 1.85vmin; color: #64766a; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .race .when { flex: 0 0 auto; text-align: right; }
+  .race .when .d { font-size: 2.25vmin; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .race .when .st { font-size: 1.9vmin; color: #64766a; white-space: nowrap; }
+  .race.next .when .st { color: #b3540e; font-weight: 800; }
+
+  /* 右列 */
+  .right { flex: 1; display: flex; flex-direction: column; gap: 1.1vmin; min-height: 0; min-width: 0; }
+  .weather { flex: 0 0 auto; }
+  .w-main { display: flex; align-items: center; gap: 2vmin; margin-top: .4vmin; }
+  .w-icon { font-size: 7.5vmin; line-height: 1; }
+  .w-temp { font-size: 9vmin; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+  .w-cond { font-size: 3.6vmin; font-weight: 800; color: #123c2e; }
+  .w-hl { font-size: 2.5vmin; color: #4c5f53; margin-top: .4vmin; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .w-detail {
+    display: flex; flex-wrap: wrap; gap: .6vmin 2.6vmin; margin-top: 1vmin; padding-top: 1vmin;
+    border-top: 1px solid #edf0ea; font-size: 2.35vmin; color: #33463a; font-variant-numeric: tabular-nums;
+  }
+  .w-detail b { color: #123c2e; }
+
+  .hot { flex: 1; min-height: 0; }
+  .hot-cols { flex: 1; min-height: 0; display: flex; gap: 2.4vmin; margin-top: .6vmin; }
+  .hot-col { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .hot-col h3 { font-size: 2.7vmin; font-weight: 800; margin-bottom: .4vmin; }
+  .hot-col.wb h3 { color: #d32f2f; }
+  .hot-col.dy h3 { color: #161823; }
+  .hot-col ol { list-style: none; flex: 1; display: flex; flex-direction: column; justify-content: space-evenly; }
+  .hot-col li { display: flex; gap: 1.1vmin; align-items: flex-start; padding: .4vmin 0; }
+  .hot-col .no { flex: 0 0 auto; font-size: 2.6vmin; font-weight: 800; color: #c26a1b; line-height: 1.3; font-variant-numeric: tabular-nums; }
+  .hot-col li:nth-child(1) .no { color: #d32f2f; }
+  .hot-col .t {
+    font-size: 2.45vmin; line-height: 1.32; font-weight: 600; color: #1c2b22;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  }
+
+  /* ---------- 底部快讯 ---------- */
+  .ticker {
+    flex: 0 0 auto; display: flex; align-items: center; gap: 2vmin;
+    background: #123c2e; color: #f4f8f2; border-radius: 1.8vmin; padding: 1.3vmin 2.4vmin;
+  }
+  .ticker .badge {
+    flex: 0 0 auto; background: #e07b24; color: #fff; font-weight: 800;
+    font-size: 2.4vmin; padding: .5vmin 1.6vmin; border-radius: .9vmin;
+  }
+  .ticker .msg { flex: 1; font-size: 2.9vmin; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ticker .upd { flex: 0 0 auto; font-size: 2.1vmin; color: #a9c4b2; font-variant-numeric: tabular-nums; }
+
+  #toast {
+    position: fixed; left: 50%; bottom: 9vmin; transform: translateX(-50%) translateY(20px);
+    background: rgba(14,38,28,.94); color: #fff; font-size: 17px; font-weight: 600; line-height: 1.5;
+    padding: 14px 22px; border-radius: 14px; max-width: 86vw; text-align: center;
+    opacity: 0; pointer-events: none; transition: opacity .3s, transform .3s; z-index: 50;
+  }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* 竖屏 / 手机：上下堆叠，允许滚动 */
+  @media (orientation: portrait) {
+    body { overflow-y: auto; }
+    #board { height: auto; min-height: 100%; }
+    .banner { flex: 0 0 30vh; }
+    .clock { font-size: 17vw; } .clock .sec { font-size: 6.5vw; }
+    .dateline { font-size: 4.6vw; } .lunar { font-size: 4.2vw; }
+    .main { flex-direction: column; }
+    .race .name { font-size: 4.4vw; white-space: normal; } .race .sub { font-size: 3.4vw; white-space: normal; } .race { padding: 2vw 1vw; }
+    .race .when .d { font-size: 4vw; } .race .when .st { font-size: 3.4vw; }
+    .tag { font-size: 3.2vw; }
+    .card-head h2 { font-size: 5vw; } .card-head .upd { font-size: 3.4vw; }
+    .w-temp { font-size: 15vw; } .w-icon { font-size: 12vw; } .w-cond { font-size: 5.6vw; }
+    .w-hl, .w-detail { font-size: 3.9vw; }
+    .hot-col h3 { font-size: 4.4vw; } .hot-col .t, .hot-col .no { font-size: 4vw; }
+    .ticker .msg { font-size: 4.4vw; white-space: normal; }
+    .banner-btns button { font-size: 4vw; }
+  }
+  @media (prefers-reduced-motion: reduce) { #board { transition: none; } }
+</style>
+</head>
+<body>
+<div id="board">
+
+  <header class="banner">
+    <svg class="scene" viewBox="0 0 1600 420" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <defs>
+        <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#f7e7cd"/><stop offset=".55" stop-color="#f2d7b8"/><stop offset="1" stop-color="#e3e2cd"/>
+        </linearGradient>
+        <linearGradient id="lake" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#cfe0d2"/><stop offset="1" stop-color="#a9c3ae"/>
+        </linearGradient>
+      </defs>
+      <rect width="1600" height="420" fill="url(#sky)"/>
+      <circle cx="1060" cy="118" r="58" fill="#e07b3a" opacity=".9"/>
+      <circle cx="1060" cy="118" r="86" fill="#e07b3a" opacity=".18"/>
+      <g fill="#3c4a44" opacity=".75">
+        <path d="M1180 84 q10-9 20 0 q10-9 20 0 q-10 3-20 1 q-10 2-20-1z"/>
+        <path d="M1252 60 q8-7 16 0 q8-7 16 0 q-8 2-16 1 q-8 1-16-1z"/>
+        <path d="M1128 56 q7-6 14 0 q7-6 14 0 q-7 2-14 1 q-7 1-14-1z"/>
+      </g>
+      <!-- 远山 -->
+      <path d="M0 268 L180 150 L330 232 L520 118 L700 226 L880 132 L1060 240 L1240 150 L1420 238 L1600 168 L1600 420 L0 420Z" fill="#8fa8a4" opacity=".55"/>
+      <path d="M0 300 L240 186 L430 272 L640 168 L850 276 L1050 196 L1260 288 L1440 214 L1600 282 L1600 420 L0 420Z" fill="#5f8577" opacity=".7"/>
+      <!-- 云雾 -->
+      <g fill="#fdf8ec" opacity=".55">
+        <ellipse cx="420" cy="262" rx="330" ry="26"/>
+        <ellipse cx="1050" cy="286" rx="380" ry="30"/>
+        <ellipse cx="760" cy="232" rx="260" ry="20"/>
+      </g>
+      <!-- 近山 -->
+      <path d="M0 420 L0 336 L300 262 L560 330 L860 272 L1140 338 L1600 300 L1600 420Z" fill="#33584a" opacity=".92"/>
+      <!-- 湖面 -->
+      <path d="M0 420 L0 372 Q400 348 800 366 Q1240 384 1600 362 L1600 420Z" fill="url(#lake)" opacity=".95"/>
+      <g stroke="#f3e3c2" stroke-width="4" stroke-linecap="round" opacity=".65">
+        <path d="M960 384 h190"/><path d="M1010 400 h120"/><path d="M300 392 h150"/><path d="M1250 392 h170"/>
+      </g>
+      <!-- 右侧松树与凉亭 -->
+      <g fill="#1e4032">
+        <path d="M1478 356 q6-70-4-118 l10 0 q-6 52 4 118z"/>
+        <path d="M1380 252 q70-44 150-30 q-66 34-150 30z"/>
+        <path d="M1408 214 q58-40 128-26 q-56 30-128 26z"/>
+        <path d="M1440 180 q44-32 98-20 q-42 24-98 20z"/>
+      </g>
+      <g>
+        <path d="M1296 300 l52-26 52 26-14 6h-76z" fill="#274b3a"/>
+        <rect x="1312" y="306" width="8" height="42" fill="#274b3a"/>
+        <rect x="1376" y="306" width="8" height="42" fill="#274b3a"/>
+        <rect x="1306" y="346" width="84" height="8" rx="3" fill="#274b3a"/>
+        <path d="M1322 282 l26-14 26 14-8 4h-36z" fill="#1e4032"/>
+      </g>
+      <g fill="#24493a" opacity=".9">
+        <path d="M120 368 q4-44-2-74 l7 0 q-4 34 3 74z"/>
+        <path d="M66 306 q44-28 94-18 q-42 20-94 18z"/>
+        <path d="M84 278 q36-24 78-16 q-34 18-78 16z"/>
+      </g>
+    </svg>
+    <div class="fade"></div>
+    <div class="clockbox">
+      <div class="clock"><span id="hm">--:--</span><span class="sec" id="sec">--</span></div>
+      <div class="dateline" id="dateline">—</div>
+      <div><span class="lunar" id="lunar">农历 —</span></div>
+    </div>
+    <div class="banner-btns">
+      <button type="button" id="btn-full">⛶ 全屏</button>
+      <button type="button" class="ghost" id="btn-refresh" aria-label="刷新数据">↻</button>
+    </div>
+  </header>
+
+  <div class="main">
+    <section class="card races">
+      <div class="card-head"><h2>比赛信息</h2><span class="upd">北京时间</span></div>
+      <div class="race-list" id="race-list"></div>
+    </section>
+
+    <div class="right">
+      <section class="card weather">
+        <div class="card-head"><h2>大连</h2><span class="upd" id="w-upd">— 更新</span></div>
+        <div class="w-main">
+          <div class="w-icon" id="w-icon">⛅</div>
+          <div class="w-temp" id="w-temp">--°</div>
+          <div>
+            <div class="w-cond" id="w-cond">加载中</div>
+            <div class="w-hl" id="w-hl">高 --° · 低 --°<br>体感 --°</div>
+          </div>
+        </div>
+        <div class="w-detail" id="w-detail"></div>
+      </section>
+
+      <section class="card hot">
+        <div class="card-head"><h2>热搜榜</h2><span class="upd" id="hot-upd">— 更新</span></div>
+        <div class="hot-cols">
+          <div class="hot-col wb"><h3>微博</h3><ol id="hot-wb"></ol></div>
+          <div class="hot-col dy"><h3>抖音</h3><ol id="hot-dy"></ol></div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <footer class="ticker">
+    <span class="badge">快讯</span>
+    <span class="msg" id="ticker-msg">—</span>
+    <span class="upd" id="ticker-upd"></span>
+  </footer>
+</div>
+<div id="toast" role="status"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ================= 北京时间工具 ================= */
+  var WEEK = ['周日','周一','周二','周三','周四','周五','周六'];
+  function bjNow() { return new Date(Date.now() + 8 * 3600 * 1000); } // 用 getUTC* 读即北京时间
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function bjStamp(d) { return (d.getUTCMonth() + 1) + '/' + d.getUTCDate() + ' ' + pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes()); }
+  function bjDayStartMs(d) { return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()); }
+
+  /* ================= 时钟 + 日期 + 农历 ================= */
+  var elHM = document.getElementById('hm'), elSec = document.getElementById('sec'),
+      elDate = document.getElementById('dateline'), elLunar = document.getElementById('lunar');
+  var lastDayKey = '';
+  function lunarText() {
+    try {
+      var parts = new Intl.DateTimeFormat('zh-CN-u-ca-chinese', {
+        timeZone: 'Asia/Shanghai', year: 'numeric', month: 'long', day: 'numeric'
+      }).formatToParts(new Date());
+      var m = {};
+      parts.forEach(function (p) { m[p.type] = p.value; });
+      var year = m.yearName || m.relatedYear || m.year || '';
+      var month = m.month || '', day = m.day || '';
+      if (month && month.slice(-1) !== '月') month += '月';
+      var dayNum = parseInt(day, 10);
+      if (!isNaN(dayNum) && dayNum >= 1 && dayNum <= 30) {
+        var DAYS = ['初一','初二','初三','初四','初五','初六','初七','初八','初九','初十',
+                    '十一','十二','十三','十四','十五','十六','十七','十八','十九','二十',
+                    '廿一','廿二','廿三','廿四','廿五','廿六','廿七','廿八','廿九','三十'];
+        day = DAYS[dayNum - 1];
+      }
+      if (year && month && day) return '农历 ' + year + '年 ' + month + day + ' · 北京时间';
+    } catch (e) { /* 老系统不支持则走兜底 */ }
+    return '北京时间';
+  }
+  function tickClock() {
+    var d = bjNow();
+    elHM.textContent = pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes());
+    elSec.textContent = pad(d.getUTCSeconds());
+    var key = d.getUTCFullYear() + '-' + d.getUTCMonth() + '-' + d.getUTCDate();
+    if (key !== lastDayKey) {
+      lastDayKey = key;
+      elDate.textContent = d.getUTCFullYear() + '年' + (d.getUTCMonth() + 1) + '月' + d.getUTCDate() + '日 ' +
+        WEEK[d.getUTCDay()].replace('周', '星期');
+      elLunar.textContent = lunarText();
+      renderRaces();
+    }
+  }
+
+  /* ================= 比赛赛程（北京时间） ================= */
+  // start/end 为北京时间戳；end 缺省 = start + 4 小时
+  function T(y, mo, d, h, mi) { return Date.UTC(y, mo - 1, d, (h || 0) - 8, mi || 0); }
+  var RACES = [
+    { tag: '自行车', cls: '',      name: '越野赛迪耶海姆站',       sub: '范阿尔特夺冠，本冬越野两战全胜',        start: T(2026,12,30,22,10), doneNote: '范阿尔特夺冠' },
+    { tag: '自行车', cls: '',      name: '越野 X²O 奖杯巴尔站',    sub: '女 20:45、男 22:00，范德普尔迎战范阿尔特与尼斯', start: T(2027,1,1,20,45) },
+    { tag: '自行车', cls: '',      name: '超级声望赛古勒海姆收官站', sub: '女 20:40、男 22:10，女子决总冠军',      start: T(2027,1,2,20,40) },
+    { tag: '自行车', cls: '',      name: '越野世界杯宗霍芬站',     sub: '女 20:40、男 22:10，范德普尔与范阿尔特再度交锋', start: T(2027,1,3,20,40) },
+    { tag: '达喀尔', cls: 'dakar', name: '2027 达喀尔拉力赛',      sub: '1月9日序幕赛，12 赛段至马拉喀什，1月23日收官', start: T(2027,1,9,15,0), end: T(2027,1,23,23,59) },
+    { tag: '自行车', cls: '',      name: '越野世界杯哈默站',       sub: '范德普尔、范阿尔特出战',               start: T(2027,1,23,20,40) },
+    { tag: '自行车', cls: '',      name: '越野世界杯胡格海德站',   sub: '世界杯收官战',                         start: T(2027,1,24,20,40) },
+    { tag: '自行车', cls: '',      name: '越野世锦赛 · 奥斯坦德',  sub: '范德普尔冲击第九冠',                   start: T(2027,1,31,20,0) },
+    { tag: 'F1',     cls: 'f1',    name: 'F1 新赛季揭幕战',        sub: '2027 赛季首站正赛',                    start: T(2027,3,14,13,0) }
+  ];
+  function raceState(r, nowMs) {
+    var end = r.end || (r.start + 4 * 3600 * 1000);
+    if (nowMs > end) return 'done';
+    if (nowMs >= r.start) return 'live';
+    return 'upcoming';
+  }
+  function fmtWhen(r) {
+    var d = new Date(r.start + 8 * 3600 * 1000);
+    return (d.getUTCMonth() + 1) + '月' + d.getUTCDate() + '日 ' + WEEK[d.getUTCDay()] + ' ' +
+           pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes());
+  }
+  function renderRaces() {
+    var nowMs = Date.now(), todayStart = bjDayStartMs(bjNow());
+    var nextIdx = -1;
+    RACES.forEach(function (r, i) { if (nextIdx < 0 && raceState(r, nowMs) !== 'done') nextIdx = i; });
+    var html = '';
+    RACES.forEach(function (r, i) {
+      var st = raceState(r, nowMs);
+      var startDay = bjDayStartMs(new Date(r.start + 8 * 3600 * 1000));
+      var diffDays = Math.round((startDay - todayStart) / 86400000);
+      var status;
+      if (st === 'done') status = r.doneNote || '已完赛';
+      else if (st === 'live') status = '进行中';
+      else if (diffDays === 0) status = '今天开赛';
+      else if (diffDays === 1) status = '明天开赛';
+      else status = '还有 ' + diffDays + ' 天';
+      html += '<div class="race' + (st === 'done' ? ' done' : '') + (i === nextIdx ? ' next' : '') + '">' +
+        '<span class="tag ' + r.cls + '">' + r.tag + '</span>' +
+        '<div class="mid"><div class="name">' + r.name + '</div><div class="sub">' + r.sub + '</div></div>' +
+        '<div class="when"><div class="d">' + fmtWhen(r) + '</div><div class="st">' + status + '</div></div></div>';
+    });
+    document.getElementById('race-list').innerHTML = html;
+
+    // 底部快讯：下一场
+    var msg;
+    if (nextIdx < 0) {
+      msg = '本期赛程已全部结束，敬请期待新赛季';
+    } else {
+      var r = RACES[nextIdx], st2 = raceState(r, nowMs);
+      var sd = bjDayStartMs(new Date(r.start + 8 * 3600 * 1000));
+      var dd = Math.round((sd - todayStart) / 86400000);
+      var d = new Date(r.start + 8 * 3600 * 1000);
+      var hm = pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes());
+      if (st2 === 'live') msg = '正在进行：' + r.name + ' · ' + r.sub;
+      else if (dd === 0) msg = '今天 ' + hm + ' ' + r.name + ' · ' + r.sub;
+      else if (dd === 1) msg = '明天 ' + hm + ' ' + r.name + ' · ' + r.sub;
+      else msg = '下一场：' + r.name + ' ' + fmtWhen(r) + '（还有 ' + dd + ' 天）· ' + r.sub;
+    }
+    document.getElementById('ticker-msg').textContent = msg;
+    document.getElementById('ticker-upd').textContent = bjStamp(bjNow()) + ' 更新';
+  }
+
+  /* ================= 天气：Open-Meteo 大连 ================= */
+  var WMO = {
+    0:['晴','☀️'], 1:['晴间多云','🌤️'], 2:['多云','⛅'], 3:['阴','☁️'],
+    45:['雾','🌫️'], 48:['雾凇','🌫️'],
+    51:['毛毛雨','🌦️'], 53:['毛毛雨','🌦️'], 55:['毛毛雨','🌦️'],
+    56:['冻毛毛雨','🌦️'], 57:['冻毛毛雨','🌦️'],
+    61:['小雨','🌧️'], 63:['中雨','🌧️'], 65:['大雨','🌧️'],
+    66:['冻雨','🌧️'], 67:['冻雨','🌧️'],
+    71:['小雪','🌨️'], 73:['中雪','🌨️'], 75:['大雪','❄️'], 77:['雪粒','🌨️'],
+    80:['阵雨','🌦️'], 81:['阵雨','🌦️'], 82:['暴雨','⛈️'],
+    85:['阵雪','🌨️'], 86:['阵雪','❄️'],
+    95:['雷阵雨','⛈️'], 96:['雷阵雨伴冰雹','⛈️'], 99:['雷阵雨伴冰雹','⛈️']
+  };
+  var DIRS = ['北风','东北风','东风','东南风','南风','西南风','西风','西北风'];
+  function beaufort(kmh) {
+    var lim = [1,6,12,20,29,39,50,62,75,89,103,118];
+    for (var i = 0; i < lim.length; i++) if (kmh < lim[i]) return i;
+    return 12;
+  }
+  function r0(x) { return Math.round(x); }
+  function showWeather(w, updLabel) {
+    var c = WMO[w.code] || ['—', '⛅'];
+    document.getElementById('w-icon').textContent = c[1];
+    document.getElementById('w-temp').textContent = r0(w.temp) + '°';
+    document.getElementById('w-cond').textContent = c[0];
+    document.getElementById('w-hl').innerHTML =
+      '高 ' + r0(w.hi) + '° · 低 ' + r0(w.lo) + '°<br>体感 ' + r0(w.feels) + '°';
+    var detail = '<span>湿度 <b>' + r0(w.hum) + '%</b></span>' +
+      '<span>' + DIRS[Math.round(w.windDir / 45) % 8] + ' <b>' + beaufort(w.wind) + ' 级</b></span>' +
+      '<span>降水概率 <b>' + r0(w.pop) + '%</b></span>';
+    if (w.tmr) {
+      var tc = WMO[w.tmr.code] || ['—'];
+      detail += '<span>明天 ' + tc[0] + ' <b>' + r0(w.tmr.lo) + '°~' + r0(w.tmr.hi) + '°</b></span>';
+    }
+    document.getElementById('w-detail').innerHTML = detail;
+    document.getElementById('w-upd').textContent = updLabel + ' 更新';
+  }
+  // 内置兜底（1/1 上午大连实况），抓到新的就替换，抓不到保留并标注时间
+  showWeather({ temp:-6, feels:-12, hum:36, code:2, wind:14, windDir:270, hi:-2, lo:-9, pop:0,
+                tmr:{ code:2, hi:-2, lo:-5 } }, '1/1 10:27');
+
+  function fetchJSON(url, timeoutMs) {
+    return new Promise(function (resolve, reject) {
+      var done = false;
+      var timer = setTimeout(function () { if (!done) { done = true; reject(new Error('timeout')); } }, timeoutMs || 12000);
+      fetch(url).then(function (res) {
+        if (!res.ok) throw new Error('http ' + res.status);
+        return res.json();
+      }).then(function (json) {
+        if (!done) { done = true; clearTimeout(timer); resolve(json); }
+      }).catch(function (e) {
+        if (!done) { done = true; clearTimeout(timer); reject(e); }
+      });
+    });
+  }
+  function loadWeather() {
+    var url = 'https://api.open-meteo.com/v1/forecast?latitude=38.91&longitude=121.61' +
+      '&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m,wind_direction_10m' +
+      '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max' +
+      '&timezone=Asia%2FShanghai&forecast_days=2';
+    return fetchJSON(url).then(function (j) {
+      var cur = j.current, day = j.daily;
+      showWeather({
+        temp: cur.temperature_2m, feels: cur.apparent_temperature, hum: cur.relative_humidity_2m,
+        code: cur.weather_code, wind: cur.wind_speed_10m, windDir: cur.wind_direction_10m,
+        hi: day.temperature_2m_max[0], lo: day.temperature_2m_min[0],
+        pop: (day.precipitation_probability_max && day.precipitation_probability_max[0]) || 0,
+        tmr: day.temperature_2m_max.length > 1 ? {
+          code: day.weather_code[1], hi: day.temperature_2m_max[1], lo: day.temperature_2m_min[1]
+        } : null
+      }, bjStamp(bjNow()));
+    }).catch(function () { /* 保留上次数据与时间标注 */ });
+  }
+
+  /* ================= 热搜：微博 + 抖音 ================= */
+  var HOT_FALLBACK = {
+    wb: ['跨年节目单', '41岁男子回应要当外公了', '带上2026的底气奔向2027'],
+    dy: ['查收习近平主席的新年祝福', '习近平：努力建设世界一流军队', '带着热爱和期许一…']
+  };
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c];
+    });
+  }
+  function showHot(elId, titles) {
+    document.getElementById(elId).innerHTML = titles.slice(0, 4).map(function (t, i) {
+      return '<li><span class="no">' + (i + 1) + '</span><span class="t">' + esc(t) + '</span></li>';
+    }).join('');
+  }
+  // 从任意结构的 JSON 里找出「带标题字段的对象数组」
+  function extractTitles(json) {
+    var TITLE_KEYS = ['title', 'name', 'word', 'hot_word', 'keyword', 'text'];
+    var best = null;
+    function walk(node, depth) {
+      if (!node || depth > 5) return;
+      if (Array.isArray(node)) {
+        var titles = [];
+        node.forEach(function (item) {
+          if (typeof item === 'string' && item.trim()) titles.push(item.trim());
+          else if (item && typeof item === 'object') {
+            for (var i = 0; i < TITLE_KEYS.length; i++) {
+              var v = item[TITLE_KEYS[i]];
+              if (typeof v === 'string' && v.trim()) { titles.push(v.trim()); break; }
+            }
+          }
+        });
+        if (titles.length >= 3 && (!best || titles.length > best.length)) best = titles;
+        node.forEach(function (item) { walk(item, depth + 1); });
+      } else if (typeof node === 'object') {
+        Object.keys(node).forEach(function (k) { walk(node[k], depth + 1); });
+      }
+    }
+    walk(json, 0);
+    return best;
+  }
+  function loadHotOne(urls, elId, fallback) {
+    var chain = Promise.reject(new Error('start'));
+    urls.forEach(function (url) {
+      chain = chain.catch(function () {
+        return fetchJSON(url, 10000).then(function (json) {
+          var titles = extractTitles(json);
+          if (!titles || titles.length < 3) throw new Error('empty');
+          return titles;
+        });
+      });
+    });
+    return chain.then(function (titles) {
+      showHot(elId, titles);
+      return true;
+    }).catch(function () {
+      if (!document.getElementById(elId).children.length) showHot(elId, fallback);
+      return false;
+    });
+  }
+  var hotEverLoaded = false;
+  function loadHot() {
+    return Promise.all([
+      loadHotOne(['https://api.vvhan.com/api/hotlist/wbHot', 'https://60s.viki.moe/v2/weibo'],
+                 'hot-wb', HOT_FALLBACK.wb),
+      loadHotOne(['https://api.vvhan.com/api/hotlist/douyinHot', 'https://60s.viki.moe/v2/douyin'],
+                 'hot-dy', HOT_FALLBACK.dy)
+    ]).then(function (results) {
+      if (results[0] || results[1]) {
+        hotEverLoaded = true;
+        document.getElementById('hot-upd').textContent = bjStamp(bjNow()) + ' 更新';
+      } else if (!hotEverLoaded) {
+        document.getElementById('hot-upd').textContent = '1/1 10:27 更新';
+      }
+    });
+  }
+  showHot('hot-wb', HOT_FALLBACK.wb);
+  showHot('hot-dy', HOT_FALLBACK.dy);
+  document.getElementById('hot-upd').textContent = '1/1 10:27 更新';
+
+  /* ================= 全屏 / 防息屏 / 防烧屏 ================= */
+  var toastTimer = null;
+  function toast(text, ms) {
+    var el = document.getElementById('toast');
+    el.textContent = text;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.classList.remove('show'); }, ms || 4500);
+  }
+  var btnFull = document.getElementById('btn-full');
+  function isFullscreen() {
+    return !!(document.fullscreenElement || document.webkitFullscreenElement);
+  }
+  function syncFullBtn() { btnFull.textContent = isFullscreen() ? '⛶ 退出全屏' : '⛶ 全屏'; }
+  document.addEventListener('fullscreenchange', syncFullBtn);
+  document.addEventListener('webkitfullscreenchange', syncFullBtn);
+  btnFull.addEventListener('click', function () {
+    keepAwake();
+    if (isFullscreen()) {
+      (document.exitFullscreen || document.webkitExitFullscreen || function(){}).call(document);
+      return;
+    }
+    var el = document.documentElement;
+    var req = el.requestFullscreen || el.webkitRequestFullscreen || el.webkitRequestFullScreen;
+    if (!req) {
+      toast('这个浏览器不允许网页全屏。把本页「添加到主屏幕」后从桌面图标打开，就是纯看板、没有浏览器栏。', 6000);
+      return;
+    }
+    try {
+      var p = req.call(el);
+      if (p && p.catch) p.catch(function () {
+        toast('全屏被浏览器拦下了。把本页「添加到主屏幕」后从桌面图标打开，就是纯看板、没有浏览器栏。', 6000);
+      });
+    } catch (e) {
+      toast('全屏被浏览器拦下了。把本页「添加到主屏幕」后从桌面图标打开，就是纯看板、没有浏览器栏。', 6000);
+    }
+  });
+
+  var wakeLock = null;
+  function keepAwake() {
+    if (!('wakeLock' in navigator)) return;
+    navigator.wakeLock.request('screen').then(function (lock) {
+      wakeLock = lock;
+    }).catch(function () { /* 不支持或被拒时静默 */ });
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible') { keepAwake(); refreshData(); }
+  });
+  document.addEventListener('touchstart', keepAwake, { passive: true });
+
+  // 防烧屏：每 5 分钟整体在 ±4px 内缓慢挪一个位置
+  var SHIFTS = [[0,0],[4,2],[-3,4],[3,-4],[-4,-2],[0,4],[4,-3],[-4,3]];
+  var shiftIdx = 0;
+  setInterval(function () {
+    shiftIdx = (shiftIdx + 1) % SHIFTS.length;
+    var s = SHIFTS[shiftIdx];
+    document.getElementById('board').style.transform = 'translate(' + s[0] + 'px,' + s[1] + 'px)';
+  }, 5 * 60 * 1000);
+
+  /* ================= 刷新调度 ================= */
+  function refreshData() { loadWeather(); loadHot(); renderRaces(); }
+  document.getElementById('btn-refresh').addEventListener('click', function () {
+    refreshData();
+    toast('正在刷新天气和热搜…', 2000);
+  });
+
+  tickClock();
+  renderRaces();
+  setInterval(tickClock, 1000);
+  setInterval(renderRaces, 60 * 1000);       // 倒计时/状态每分钟校准
+  refreshData();                              // 打开即抓
+  setInterval(refreshData, 30 * 60 * 1000);   // 每 30 分钟重抓
+  keepAwake();
+})();
+</script>
+</body>
+</html>
